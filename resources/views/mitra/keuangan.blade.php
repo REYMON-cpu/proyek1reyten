@@ -13,7 +13,7 @@
         <div class="bg-white border border-slate-200 rounded-xl p-5">
             <p class="text-xs text-slate-500">Total Potongan Pajak (5%)</p>
             <p class="text-xl font-bold font-mono tabular-nums text-red-700 mt-1">-<span x-data="angkaNaik({{ $ringkasan['pajak'] }}, '', true)" x-text="tampil">@rupiah($ringkasan['pajak'])</span></p>
-            <p class="text-[11px] text-slate-500 mt-1">Dipotong otomatis oleh Admin</p>
+            <p class="text-[11px] text-slate-500 mt-1">Asumsi perhitungan simulasi</p>
         </div>
         <div class="bg-white border border-slate-200 rounded-xl p-5">
             <p class="text-xs text-slate-500">Total Hak Bersih Mitra</p>
@@ -46,7 +46,7 @@
     <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden" data-muncul>
         <div class="px-5 py-4 border-b border-slate-200">
             <h2 class="text-sm font-bold text-slate-900">Rincian Pembayaran Masuk Admin &amp; Potongan Pajak</h2>
-            <p class="text-xs text-slate-500 mt-0.5">Pembayaran pelanggan ditampung Admin GoPet, dipotong pajak jasa 5% dari tarif layanan, lalu disalurkan ke Anda setelah kunjungan selesai.</p>
+            <p class="text-xs text-slate-500 mt-0.5">Pembayaran tunai diterima langsung oleh mitra. Pembayaran online memiliki catatan penyaluran admin. Potongan 5% merupakan asumsi simulasi proyek; sistem tidak mentransfer dana otomatis.</p>
         </div>
         <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse">

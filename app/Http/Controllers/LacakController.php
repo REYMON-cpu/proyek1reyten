@@ -15,9 +15,9 @@ class LacakController extends Controller
     {
         $aktif = $request->user()->pemesanan()
             ->with(['penyediaJasa.user', 'hewan', 'layanan'])
-            ->whereIn('status', ['Diterima', 'Dalam Perjalanan', 'Sedang Dilayani'])
+            ->whereIn('status', Pemesanan::kodeStatus(['Diterima', 'Dalam Perjalanan', 'Sedang Dilayani']))
             // Yang sedang di jalan ditaruh paling depan
-            ->orderByRaw("CASE status WHEN 'Dalam Perjalanan' THEN 0 WHEN 'Sedang Dilayani' THEN 1 ELSE 2 END")
+            ->orderByRaw("CASE status WHEN 'Dalam Perjalanan' THEN 0 WHEN 'Berlangsung' THEN 1 ELSE 2 END")
             ->orderBy('tanggal')
             ->get();
 
@@ -30,7 +30,7 @@ class LacakController extends Controller
             'aktif' => $aktif,
             'p' => $terpilih,
             'posisi' => $terpilih?->posisiSekarang(),
-            'menungguKonfirmasi' => $request->user()->pemesanan()->where('status', 'Menunggu Konfirmasi')->count(),
+            'menungguKonfirmasi' => $request->user()->pemesanan()->where('status', Pemesanan::kodeStatus('Menunggu Konfirmasi'))->count(),
             'mitraKlinik' => PenyediaJasa::with('user')->diKatalog()->orderBy('id_penyedia')->get(),
         ]);
     }

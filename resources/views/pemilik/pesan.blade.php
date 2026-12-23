@@ -41,7 +41,7 @@
             'alamat' => old('alamat', ''),
             'patokan' => old('patokan', ''),
             'keluhan' => old('keluhan', $awal['keluhan'] ?? ''),
-            'metode' => old('metode_pembayaran', 'QRIS'),
+            'metode' => $bayarOnline ? old('metode_pembayaran', 'QRIS') : 'Tunai (Cash)',
         ],
     ];
 @endphp
@@ -319,6 +319,7 @@
                     <span class="block text-xs font-semibold text-slate-700 mb-2">Pilih Metode Pembayaran</span>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         @foreach ($metodeBayar as $nama => $m)
+                            @continue(!$bayarOnline && $nama !== 'Tunai (Cash)')
                             <button type="button" @click="metode = '{{ $nama }}'"
                                     :class="metode === '{{ $nama }}' ? 'border-[#14533C] bg-[#14533C]/[0.04]' : 'border-slate-200 hover:border-slate-300'"
                                     class="text-left p-3 rounded-xl border transition-colors cursor-pointer flex items-start gap-3">
@@ -345,46 +346,7 @@
                         </p>
                     </div>
                 @else
-                    <div x-show="!tunai" class="px-3 py-2 rounded-lg border border-amber-200 bg-amber-50 text-[11px] text-amber-900">
-                        <strong>Mode simulasi:</strong> kunci Midtrans belum diisi di <code>.env</code>, jadi pembayaran non-tunai langsung dianggap lunas tanpa transaksi sungguhan.
-                    </div>
-                <div x-show="metode === 'QRIS'" class="p-4 rounded-xl border border-slate-200 flex flex-col sm:flex-row items-center gap-4">
-                    <div class="w-24 h-24 rounded-lg border border-slate-200 bg-white p-2 flex items-center justify-center shrink-0">
-                        <svg viewBox="0 0 64 64" class="w-full h-full text-slate-900" aria-hidden="true">
-                            <rect x="4" y="4" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4" />
-                            <rect x="10" y="10" width="6" height="6" fill="currentColor" />
-                            <rect x="42" y="4" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4" />
-                            <rect x="48" y="10" width="6" height="6" fill="currentColor" />
-                            <rect x="4" y="42" width="18" height="18" fill="none" stroke="currentColor" stroke-width="4" />
-                            <rect x="10" y="48" width="6" height="6" fill="currentColor" />
-                            <rect x="28" y="8" width="6" height="6" fill="currentColor" />
-                            <rect x="28" y="20" width="8" height="6" fill="currentColor" />
-                            <rect x="26" y="30" width="12" height="6" fill="currentColor" />
-                            <rect x="44" y="28" width="14" height="6" fill="currentColor" />
-                            <rect x="30" y="42" width="10" height="8" fill="currentColor" />
-                            <rect x="46" y="42" width="12" height="16" fill="currentColor" />
-                        </svg>
-                    </div>
-                    <div class="text-center sm:text-left">
-                        <p class="text-xs font-bold text-slate-900">QRIS GoPet Bandung · NMID ID1026002499182</p>
-                        <p class="text-xs text-slate-600 mt-1">QR contoh. Klik tombol bayar di bawah untuk menyelesaikan pembayaran.</p>
-                    </div>
-                </div>
-
-                @foreach (['BCA Virtual Account' => '88012 0812 2345 8890', 'Mandiri Virtual Account' => '89022 0812 2345 8890'] as $bank => $va)
-                    <div x-show="metode === '{{ $bank }}'" x-cloak class="p-4 rounded-xl border border-slate-200 flex items-center justify-between gap-4">
-                        <div>
-                            <p class="text-xs text-slate-500">Nomor Virtual Account ({{ $bank }})</p>
-                            <p class="text-base font-mono font-bold text-slate-900 tabular-nums mt-0.5">{{ $va }}</p>
-                        </div>
-                        <button type="button" @click="salinVa('{{ $va }}')"
-                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
-                            <x-icon name="copy" class="w-3.5 h-3.5" />
-                            <span x-text="tersalin ? 'Tersalin' : 'Salin VA'"></span>
-                        </button>
-                    </div>
-                @endforeach
-
+                    <div class="px-3 py-2 rounded-lg border border-amber-200 bg-amber-50 text-xs text-amber-900">Pembayaran online belum tersedia. Silakan pilih tunai.</div>
                 @endif
 
                 <div x-show="tunai" x-cloak class="p-4 rounded-xl border border-amber-200 bg-amber-50 text-xs text-amber-900">

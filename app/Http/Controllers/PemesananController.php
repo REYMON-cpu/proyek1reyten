@@ -101,6 +101,10 @@ class PemesananController extends Controller
             'hewan_id.exists' => 'Anabul yang dipilih tidak ditemukan di akun Anda.',
         ]);
 
+        if ($data['metode_pembayaran'] !== 'Tunai (Cash)' && ! Midtrans::aktif()) {
+            throw ValidationException::withMessages(['metode_pembayaran' => 'Pembayaran online belum tersedia. Pilih tunai atau coba lagi nanti.']);
+        }
+
         // Jam kunjungan hari ini tidak boleh yang sudah lewat
         $jamMulai = substr($data['jam'], 0, 5);
         if ($data['tanggal'] === today()->toDateString() && $jamMulai <= now()->format('H:i')) {
@@ -190,7 +194,7 @@ class PemesananController extends Controller
                 'keluhan' => ($data['keluhan'] ?? null) ?: 'Pemeriksaan & perawatan rutin di rumah.',
                 // Pesanan baru menunggu konfirmasi dari dokter / sitter
                 'status' => 'Menunggu Konfirmasi',
-                'status_pencairan' => 'Tertahan di Admin',
+                'status_pencairan' => $tunai ? 'Tunai di Lokasi' : 'Tertahan di Admin',
                 'mitra_lat' => $mitraLat,
                 'mitra_lng' => $mitraLng,
                 'jarak_km' => $jarak,
@@ -201,15 +205,10 @@ class PemesananController extends Controller
             ]);
 
             // Tunai dibayar di lokasi. Non-tunai dibayar lewat Midtrans dan masuk ke Admin GoPet (escrow);
-            // tanpa kunci Midtrans di .env, pembayaran non-tunai berjalan dalam mode simulasi (langsung lunas).
             $pemesanan->catatPembayaran([
                 'metode' => $data['metode_pembayaran'],
-                'status' => match (true) {
-                    $tunai => Pemesanan::BAYAR_TUNAI,
-                    Midtrans::aktif() => Pemesanan::BAYAR_MENUNGGU,
-                    default => Pemesanan::BAYAR_LUNAS,
-                },
-                'waktu_bayar' => $tunai || Midtrans::aktif() ? null : now(),
+                'status' => $tunai ? Pemesanan::BAYAR_TUNAI : Pemesanan::BAYAR_MENUNGGU,
+                'waktu_bayar' => null,
             ]);
 
             return $pemesanan;

@@ -148,7 +148,7 @@ class AuthController extends Controller
     /** Tombol "Ganti Peran Cepat" (hanya aktif saat GOPET_DEMO=true). */
     public function gantiPeranDemo(Request $request): RedirectResponse
     {
-        abort_unless(config('gopet.demo'), 404);
+        abort_unless(app()->environment('local') && config('gopet.demo'), 404);
 
         $peran = $request->validate(['role' => ['required', 'in:pemilik,dokter,sitter,admin']])['role'];
         $user = User::where('email', config("gopet.akun_demo.$peran"))->first();

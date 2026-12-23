@@ -35,7 +35,8 @@ class AdminController extends Controller
         $pesanan = Pemesanan::with(['penyediaJasa.user'])->get();
 
         // Dana yang benar-benar sudah masuk rekening admin = yang sudah lunas & tidak dibatalkan/dikembalikan
-        $lunas = $pesanan->where('status_pembayaran', 'Lunas')->where('status', '!=', 'Dibatalkan');
+        $lunas = $pesanan->where('status_pembayaran', 'Lunas')->where('status', '!=', 'Dibatalkan')
+            ->filter(fn ($p) => \App\Support\Midtrans::dukung($p->metode_pembayaran));
         $selesai = $lunas->where('status', 'Selesai');
 
         return view('admin.dashboard', $this->dataLayout() + [
@@ -44,8 +45,8 @@ class AdminController extends Controller
                 'jumlahTransaksi' => $lunas->count(),
                 'pajak' => $selesai->sum('potongan_pajak'),
                 'biayaPlatform' => $selesai->sum('biaya_platform'),
-                'siapCair' => $pesanan->where('status_pencairan', 'Siap Dicairkan')->sum('pendapatan_bersih_mitra'),
-                'jumlahSiapCair' => $pesanan->where('status_pencairan', 'Siap Dicairkan')->count(),
+                'siapCair' => $pesanan->filter(fn ($p) => $p->bisaDicairkanAdmin())->sum('pendapatan_bersih_mitra'),
+                'jumlahSiapCair' => $pesanan->filter(fn ($p) => $p->bisaDicairkanAdmin())->count(),
                 'mitraTerverifikasi' => PenyediaJasa::terverifikasi()->count(),
                 'totalMitra' => PenyediaJasa::count(),
                 'tarifMenunggu' => PengajuanTarif::where('status', PengajuanTarif::kodeStatus('Menunggu'))->count(),
@@ -98,12 +99,13 @@ class AdminController extends Controller
     public function pemesanan(Request $request): View
     {
         $filter = $request->query('filter', 'Semua');
-        $daftarFilter = ['Semua', 'Siap Dicairkan', 'Tertahan di Admin', 'Sudah Dicairkan', 'Dibatalkan'];
+        $daftarFilter = ['Semua', 'Siap Dicairkan', 'Tertahan di Admin', 'Sudah Dicairkan', 'Tunai di Lokasi', 'Tunai Diterima Mitra', 'Dibatalkan'];
         $filter = in_array($filter, $daftarFilter, true) ? $filter : 'Semua';
         $cari = trim((string) $request->query('cari', ''));
 
         $pesanan = Pemesanan::with(['pemilik', 'hewan', 'penyediaJasa.user', 'layanan'])
-            ->when($filter !== 'Semua', fn ($q) => $q->where('status_pencairan', $filter))
+            ->when($filter !== 'Semua', fn ($q) => $filter === 'Siap Dicairkan'
+                ? $q->siapDicairkanAdmin() : $q->where('status_pencairan', $filter))
             ->when($cari !== '', fn ($q) => $q->where(fn ($w) => $w->where('kode_booking', 'like', "%{$cari}%")
                 ->orWhereHas('pemilik', fn ($u) => $u->where('nama', 'like', "%{$cari}%"))
                 ->orWhereHas('penyediaJasa', fn ($m) => $m->where('nama', 'like', "%{$cari}%"))))
@@ -120,9 +122,9 @@ class AdminController extends Controller
             'filter' => $filter,
             'daftarFilter' => $daftarFilter,
             'cari' => $cari,
-            'totalPajak' => (clone $semua)->where('status', 'Selesai')->whereHas('pembayaran', fn ($b) => $b->where('status', 'Lunas'))->sum('potongan_pajak'),
-            'totalSiapCair' => (clone $semua)->where('status_pencairan', 'Siap Dicairkan')->sum('pendapatan_bersih_mitra'),
-            'jumlahSiapCair' => (clone $semua)->where('status_pencairan', 'Siap Dicairkan')->count(),
+            'totalPajak' => (clone $semua)->where('status', 'Selesai')->whereHas('pembayaran', fn ($b) => $b->where('status', 'Lunas')->whereIn('metode', array_keys(config('midtrans.kanal', []))))->sum('potongan_pajak'),
+            'totalSiapCair' => (clone $semua)->siapDicairkanAdmin()->sum('pendapatan_bersih_mitra'),
+            'jumlahSiapCair' => (clone $semua)->siapDicairkanAdmin()->count(),
         ]);
     }
 
@@ -250,22 +252,22 @@ class AdminController extends Controller
         });
 
         return back()->with('status', $berhasil
-            ? "Dana Rp".number_format($pemesanan->pendapatan_bersih_mitra, 0, ',', '.')." untuk {$pemesanan->kode_booking} berhasil dicairkan ke {$pemesanan->penyediaJasa->nama}."
-            : "{$pemesanan->kode_booking} belum bisa dicairkan (layanan belum selesai, belum lunas, atau sudah dicairkan).");
+            ? "Dana Rp".number_format($pemesanan->pendapatan_bersih_mitra, 0, ',', '.')." untuk {$pemesanan->kode_booking} dicatat sebagai disalurkan ke {$pemesanan->penyediaJasa->nama}. Tidak ada transfer otomatis."
+            : "{$pemesanan->kode_booking} belum bisa dicairkan (bukan pembayaran online yang memenuhi syarat, belum selesai, belum lunas, atau sudah dicatat).");
     }
 
     /** Cairkan semua dana yang sudah siap. */
     public function cairkanSemua(): RedirectResponse
     {
         [$jumlah, $total] = DB::transaction(function () {
-            $siap = Pemesanan::where('status_pencairan', 'Siap Dicairkan')->lockForUpdate()->get()->filter(fn ($p) => $this->bisaDicairkan($p));
+            $siap = Pemesanan::siapDicairkanAdmin()->lockForUpdate()->get()->filter(fn ($p) => $this->bisaDicairkan($p));
             $siap->each(fn ($p) => $p->update(['status_pencairan' => 'Sudah Dicairkan', 'waktu_pencairan' => now()]));
 
             return [$siap->count(), $siap->sum('pendapatan_bersih_mitra')];
         });
 
         return back()->with('status', $jumlah
-            ? "{$jumlah} pencairan berhasil diproses, total Rp".number_format($total, 0, ',', '.').'.'
+            ? "{$jumlah} pencairan dicatat (tanpa transfer otomatis), total Rp".number_format($total, 0, ',', '.').'.'
             : 'Tidak ada dana yang siap dicairkan.');
     }
 
@@ -283,7 +285,7 @@ class AdminController extends Controller
     /** Syarat pencairan: layanan selesai, pembayaran lunas, dan statusnya masih "Siap Dicairkan". */
     private function bisaDicairkan(?Pemesanan $p): bool
     {
-        return $p && $p->status === 'Selesai' && $p->status_pembayaran === 'Lunas' && $p->status_pencairan === 'Siap Dicairkan';
+        return $p?->bisaDicairkanAdmin() ?? false;
     }
 
     /** Angka kecil di menu samping (badge). */
@@ -292,7 +294,7 @@ class AdminController extends Controller
         return [
             'badge' => [
                 'mitra' => PenyediaJasa::where('status', PenyediaJasa::STATUS_MENUNGGU)->count() + PengajuanTarif::where('status', PengajuanTarif::kodeStatus('Menunggu'))->count(),
-                'pemesanan' => Pemesanan::where('status_pencairan', 'Siap Dicairkan')->count(),
+                'pemesanan' => Pemesanan::siapDicairkanAdmin()->count(),
                 'pesan' => KontakPesan::where('status', 'Baru')->count(),
             ],
         ];
@@ -316,6 +318,7 @@ class AdminController extends Controller
         for ($i = 5; $i >= 0; $i--) {
             $bulan = Carbon::now()->startOfMonth()->subMonths($i);
             $diBulan = $pesanan->filter(fn ($p) => $p->status_pembayaran === 'Lunas' && $p->status !== 'Dibatalkan'
+                && \App\Support\Midtrans::dukung($p->metode_pembayaran)
                 && Carbon::parse($p->tanggal)->isSameMonth($bulan));
             $selesai = $diBulan->where('status', 'Selesai');
 

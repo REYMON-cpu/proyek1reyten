@@ -37,7 +37,7 @@
         <template x-if="modal?.jenis === 'selesai' || modal?.jenis === 'catatan'">
             <div class="space-y-4">
                 <p x-show="modal?.jenis === 'selesai'" class="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
-                    {{ $dokter ? 'Isi rekam medis' : 'Isi catatan harian' }} untuk menyelesaikan kunjungan. Setelah disimpan, dana escrow akan berstatus <strong>Siap Dicairkan</strong> oleh Admin.
+                    {{ $dokter ? 'Isi rekam medis' : 'Isi catatan harian' }} untuk menyelesaikan kunjungan. Pastikan pembayaran tunai sudah diterima sebelum menyelesaikan kunjungan tunai. Pembayaran online dicatat siap disalurkan oleh admin.
                 </p>
                 @if ($errors->catatan->any())
                     <div class="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">{{ $errors->catatan->first() }}</div>

@@ -234,21 +234,25 @@ class MitraController extends Controller
             return back()->with('status', "Pesanan {$pemesanan->kode_booking} belum dalam tahap dilayani.");
         }
 
+        if (! in_array($pemesanan->status_pembayaran, [Pemesanan::BAYAR_LUNAS, Pemesanan::BAYAR_TUNAI], true)) {
+            return back()->with('status', 'Pembayaran belum terkonfirmasi. Layanan belum dapat diselesaikan.');
+        }
+
         $data = $this->validasiCatatan($request, $mitra);
 
         DB::transaction(function () use ($pemesanan, $mitra, $data) {
-            $tunai = $pemesanan->status_pembayaran === 'Menunggu Pembayaran Tunai';
+            $tunai = $pemesanan->metode_pembayaran === 'Tunai (Cash)';
 
             $pemesanan->update([
                 'status' => 'Selesai',
-                // Dana escrow siap dicairkan admin
-                'status_pencairan' => 'Siap Dicairkan',
+                // Pembayaran tunai diterima langsung oleh mitra, bukan escrow admin.
+                'status_pencairan' => $tunai ? 'Tunai Diterima Mitra' : 'Siap Dicairkan',
             ]);
             // Uang tunai diterima mitra di lokasi → dianggap lunas
             $pemesanan->catatPembayaran([
                 'metode' => $pemesanan->metode_pembayaran,
                 'status' => 'Lunas',
-                'waktu_bayar' => $tunai ? now() : $pemesanan->waktu_bayar,
+                'waktu_bayar' => $pemesanan->waktu_bayar ?? ($tunai ? now() : null),
             ]);
 
             $this->buatCatatan($mitra, $pemesanan, $data);
@@ -258,7 +262,10 @@ class MitraController extends Controller
             }
         });
 
-        return back()->with('status', "Kunjungan {$pemesanan->kode_booking} selesai dan catatan tersimpan. Dana siap dicairkan oleh Admin GoPet.");
+        $info = $pemesanan->metode_pembayaran === 'Tunai (Cash)'
+            ? 'Pembayaran tunai dicatat diterima mitra; tidak ada pencairan admin.'
+            : 'Dana siap dicatat penyalurannya oleh admin.';
+        return back()->with('status', "Kunjungan {$pemesanan->kode_booking} selesai dan catatan tersimpan. {$info}");
     }
 
     /** Tulis catatan untuk pesanan Selesai yang belum punya catatan. */
@@ -551,8 +558,8 @@ class MitraController extends Controller
             'pajak' => $selesai->sum('potongan_pajak'),
             'transport' => $selesai->sum('biaya_transport'),
             'bersih' => $selesai->sum('pendapatan_bersih_mitra'),
-            'sudahCair' => $selesai->where('status_pencairan', 'Sudah Dicairkan')->sum('pendapatan_bersih_mitra'),
-            'siapCair' => $selesai->where('status_pencairan', 'Siap Dicairkan')->sum('pendapatan_bersih_mitra'),
+            'sudahCair' => $selesai->where('status_pencairan', 'Sudah Dicairkan')->filter(fn ($p) => \App\Support\Midtrans::dukung($p->metode_pembayaran))->sum('pendapatan_bersih_mitra'),
+            'siapCair' => $selesai->filter(fn ($p) => $p->bisaDicairkanAdmin())->sum('pendapatan_bersih_mitra'),
             'estimasiBerjalan' => $berjalan->sum('pendapatan_bersih_mitra'),
         ];
     }

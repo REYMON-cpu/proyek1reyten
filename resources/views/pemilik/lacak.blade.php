@@ -59,7 +59,7 @@
             $urutan = ['Diterima' => 1, 'Dalam Perjalanan' => 2, 'Sedang Dilayani' => 3, 'Selesai' => 4];
             $tahapSekarang = $urutan[$p->status] ?? 0;
             $tahapan = [1 => 'Pesanan Diterima', 2 => 'Dalam Perjalanan', 3 => 'Tiba & Mulai Layanan', 4 => 'Layanan Selesai'];
-            $keteranganSumber = ['gps' => 'GPS asli dari HP mitra', 'simulasi' => 'Perkiraan posisi berdasarkan rute', 'belum-berangkat' => 'Mitra belum berangkat', 'tiba' => 'Mitra sudah di lokasi'];
+            $keteranganSumber = ['gps' => 'GPS asli dari HP mitra', 'simulasi' => 'SIMULASI DEMO — bukan GPS aktual', 'gps-lama' => 'GPS tidak aktual — lokasi terakhir', 'gps-belum' => 'GPS belum tersedia — titik awal', 'belum-berangkat' => 'Mitra belum berangkat', 'tiba' => 'Mitra sudah di lokasi'];
         @endphp
 
         <div x-data="lacakGps(@js($cfgPeta))" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
@@ -87,8 +87,8 @@
                     {{-- Kartu progres di atas peta --}}
                     <div class="absolute left-4 right-4 bottom-4 z-[500] bg-white/95 border border-slate-200 rounded-xl p-4 max-w-md pointer-events-none">
                         <div class="flex items-center justify-between text-xs font-semibold text-slate-900 mb-2">
-                            <span x-text="posisi.tiba ? 'Mitra sudah tiba di lokasi' : (posisi.sumber === 'belum-berangkat' ? 'Menunggu mitra berangkat' : 'Perjalanan menuju rumah Anda')"></span>
-                            <span class="font-mono tabular-nums text-[#14533C]" x-text="`${persen}%`"></span>
+                            <span x-text="['gps-lama','gps-belum'].includes(posisi.sumber) ? 'Menunggu pembaruan GPS' : (posisi.sumber === 'simulasi' ? 'Simulasi perjalanan' : (posisi.tiba ? 'Mitra sudah tiba di lokasi' : (posisi.sumber === 'belum-berangkat' ? 'Menunggu mitra berangkat' : 'Perjalanan menuju rumah Anda')))"></span>
+                            <span class="font-mono tabular-nums text-[#14533C]" x-text="posisi.eta === null ? '—' : `${persen}%`"></span>
                         </div>
                         <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
                             <div class="h-full bg-[#14533C] transition-all duration-700" :style="`width: ${persen}%`"></div>
@@ -119,11 +119,11 @@
                     <div class="grid grid-cols-2 gap-3 pb-4 border-b border-slate-200">
                         <div>
                             <p class="text-xs text-slate-500">Estimasi Tiba</p>
-                            <p class="text-2xl font-bold font-mono tabular-nums text-slate-900 mt-0.5" x-text="posisi.tiba ? 'Tiba' : `${posisi.eta} mnt`"></p>
+                            <p class="text-2xl font-bold font-mono tabular-nums text-slate-900 mt-0.5" x-text="posisi.eta === null ? '—' : (posisi.tiba ? 'Tiba' : `${posisi.eta} mnt`)"></p>
                         </div>
                         <div>
                             <p class="text-xs text-slate-500">Jarak Tersisa</p>
-                            <p class="text-2xl font-bold font-mono tabular-nums text-slate-900 mt-0.5" x-text="`${Number(posisi.jarak).toFixed(1)} km`"></p>
+                            <p class="text-2xl font-bold font-mono tabular-nums text-slate-900 mt-0.5" x-text="posisi.jarak === null ? '—' : `${Number(posisi.jarak).toFixed(1)} km`"></p>
                         </div>
                     </div>
 

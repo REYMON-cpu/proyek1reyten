@@ -533,7 +533,10 @@ Alpine.data('lacakGps', (cfg) => {
                 });
                 this.posisi = baru;
             } catch (e) {
-                // Abaikan sementara (misal koneksi putus), coba lagi di putaran berikutnya
+                // Tandai data lama jika koneksi putus.
+                if (this.posisi.status === 'Dalam Perjalanan') {
+                    this.posisi = {...this.posisi, sumber: this.posisi.sumber === 'gps' ? 'gps-lama' : this.posisi.sumber, eta: null, jarak: null, tiba: false};
+                }
             }
         },
     };
@@ -842,7 +845,7 @@ Alpine.data('bagiGps', (url) => ({
         this._watch = navigator.geolocation.watchPosition(
             (pos) => this.kirim(pos.coords),
             (err) => {
-                this.status = err.code === 1 ? 'Izin lokasi ditolak. Peta pemilik memakai simulasi rute.' : 'Sinyal GPS belum didapat.';
+                this.status = err.code === 1 ? 'Izin lokasi ditolak. Lokasi aktual tidak dapat diperbarui.' : 'Sinyal GPS belum didapat.';
             },
             { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 },
         );

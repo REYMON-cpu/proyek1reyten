@@ -37,7 +37,7 @@ Route::post('/midtrans/notifikasi', [PembayaranController::class, 'notifikasi'])
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-    Route::post('/login', [AuthController::class, 'login'])->name('login.proses');
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1')->name('login.proses');
     Route::post('/daftar', [AuthController::class, 'daftar'])->name('daftar.proses');
 
     // Lupa kata sandi: link bertoken dikirim ke email

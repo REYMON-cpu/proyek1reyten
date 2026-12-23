@@ -8,12 +8,12 @@
         <div class="flex items-center gap-2.5 text-slate-700 max-w-2xl">
             <x-icon name="wallet" class="w-4 h-4 text-[#14533C] shrink-0" />
             <span>
-                Seluruh dana pembayaran masuk ke <strong>Rekening Admin GoPet</strong>. Admin memotong
-                <strong>Pajak Mitra {{ \App\Models\Pemesanan::PAJAK_PERSEN }}%</strong> dari tarif layanan sebelum mencairkan pendapatan bersih ke Dokter Hewan / Pet Sitter.
-                Dana baru bisa dicairkan setelah layanan <strong>Selesai</strong>.
+                Pembayaran online dicatat terpisah dari pembayaran tunai yang diterima langsung oleh mitra.
+                Tombol penyaluran hanya mencatat status di sistem, tidak mengirim transfer otomatis.
+                Nilai potongan {{ \App\Models\Pemesanan::PAJAK_PERSEN }}% merupakan asumsi simulasi proyek.
             </span>
         </div>
-        <span class="font-mono font-bold text-[#14533C] tabular-nums">Total Pajak Terkumpul: @rupiah($totalPajak)</span>
+        <span class="font-mono font-bold text-[#14533C] tabular-nums">Estimasi Potongan Online: @rupiah($totalPajak)</span>
     </div>
 
     <div class="flex flex-wrap items-center justify-between gap-3" data-muncul>
@@ -35,7 +35,7 @@
                       onsubmit="return confirm('Cairkan {{ $jumlahSiapCair }} pesanan sekaligus, total {{ 'Rp '.number_format($totalSiapCair, 0, ',', '.') }}?')">
                     @csrf
                     <button type="submit" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#14533C] text-white text-xs font-semibold hover:bg-[#0F3F2E] whitespace-nowrap">
-                        <x-icon name="banknote" class="w-3.5 h-3.5" /> Cairkan Semua ({{ $jumlahSiapCair }})
+                        <x-icon name="banknote" class="w-3.5 h-3.5" /> Catat Penyaluran ({{ $jumlahSiapCair }})
                     </button>
                 </form>
             @endif
@@ -69,18 +69,21 @@
                                 <div class="font-semibold text-slate-900">{{ $p->penyediaJasa->nama }}</div>
                                 <div class="text-slate-500 mt-0.5">{{ $p->pemilik->name }} ({{ $p->hewan->nama_hewan }})</div>
                             </td>
-                            <td class="py-3.5 px-4 text-right font-mono font-semibold text-slate-900 tabular-nums whitespace-nowrap">@rupiah($p->total_bayar)</td>
+                            <td class="py-3.5 px-4 text-right font-mono font-semibold text-slate-900 tabular-nums whitespace-nowrap">{{ $p->metode_pembayaran === 'Tunai (Cash)' ? 'Tunai ke mitra' : 'Rp '.number_format($p->total_bayar, 0, ',', '.') }}</td>
                             <td class="py-3.5 px-4 text-right font-mono font-semibold text-[#14533C] tabular-nums whitespace-nowrap">@rupiah($p->potongan_pajak)</td>
                             <td class="py-3.5 px-4 text-right font-mono font-semibold text-slate-800 tabular-nums whitespace-nowrap">@rupiah($p->pendapatan_bersih_mitra)</td>
                             <td class="py-3.5 px-4 whitespace-nowrap"><span class="font-semibold {{ $p->warnaStatus() }}">{{ $p->status }}</span></td>
                             <td class="py-3.5 px-4 text-right whitespace-nowrap">
-                                @if ($p->status_pencairan === 'Siap Dicairkan')
+                                @if ($p->bisaDicairkanAdmin())
                                     <form method="POST" action="{{ route('admin.pemesanan.cairkan', $p) }}">
                                         @csrf
-                                        <button type="submit" class="px-3 py-1.5 rounded-lg bg-[#14533C] text-white font-semibold hover:bg-[#0F3F2E] cursor-pointer">Cairkan ke Mitra</button>
+                                        <button type="submit" class="px-3 py-1.5 rounded-lg bg-[#14533C] text-white font-semibold hover:bg-[#0F3F2E] cursor-pointer">Catat Penyaluran</button>
                                     </form>
                                 @else
                                     <span class="font-semibold {{ match ($p->status_pencairan) { 'Sudah Dicairkan' => 'text-emerald-700', 'Dibatalkan' => 'text-red-600', default => 'text-slate-500' } }}">{{ $p->status_pencairan }}</span>
+                                    @if ($p->metode_pembayaran === 'Tunai (Cash)' && in_array($p->status_pencairan, ['Siap Dicairkan', 'Sudah Dicairkan'], true))
+                                        <div class="text-[11px] text-amber-700">Catatan lama: periksa manual; tunai bukan escrow.</div>
+                                    @endif
                                     @if ($p->waktu_pencairan)
                                         <div class="text-[11px] text-slate-400 mt-0.5 tabular-nums">{{ \Carbon\Carbon::parse($p->waktu_pencairan)->translatedFormat('d M Y H:i') }}</div>
                                     @elseif ($p->status_pembayaran === 'Dikembalikan')

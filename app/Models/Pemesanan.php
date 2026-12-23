@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\Midtrans;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -91,6 +92,23 @@ class Pemesanan extends Model
             'potongan_pajak' => 'integer',
             'pendapatan_bersih_mitra' => 'integer',
         ];
+    }
+
+    /** Hanya dana online yang memenuhi syarat pencatatan penyaluran admin. */
+    public function bisaDicairkanAdmin(): bool
+    {
+        return $this->status === 'Selesai'
+            && $this->status_pembayaran === self::BAYAR_LUNAS
+            && $this->status_pencairan === 'Siap Dicairkan'
+            && Midtrans::dukung($this->metode_pembayaran);
+    }
+
+    public function scopeSiapDicairkanAdmin(Builder $query): Builder
+    {
+        return $query->where('status', self::kodeStatus('Selesai'))
+            ->where('status_pencairan', 'Siap Dicairkan')
+            ->whereHas('pembayaran', fn ($b) => $b->where('status', self::BAYAR_LUNAS)
+                ->whereIn('metode', array_keys(config('midtrans.kanal', []))));
     }
 
     // ---------- Relasi ----------
@@ -328,7 +346,15 @@ class Pemesanan extends Model
             return $hasil(['lat' => (float) $this->mitra_lat, 'lng' => (float) $this->mitra_lng], $progress, 'gps');
         }
 
-        // Simulasi berdasarkan waktu
+        // Jangan mengarang pergerakan ketika perangkat tidak mengirim lokasi.
+        if (! app()->environment('local') || ! config('gopet.demo')) {
+            $adaGps = (bool) $this->gps_asli_pada;
+            $titik = $adaGps ? ['lat' => (float) $this->mitra_lat, 'lng' => (float) $this->mitra_lng] : $asal;
+            $hasilTerakhir = $hasil($titik, 0, $adaGps ? 'gps-lama' : 'gps-belum');
+            return array_replace($hasilTerakhir, ['eta' => null, 'jarak' => null, 'tiba' => false]);
+        }
+
+        // Simulasi berdasarkan waktu (demo lokal saja)
         $detik = $this->berangkat_pada ? now()->diffInSeconds($this->berangkat_pada, true) : 0;
         $progress = max(0, min(1, $detik / ($totalMenit * 60)));
 

@@ -1,15 +1,11 @@
-# 🐾 GoPet v2 — Dokter Hewan & Pet Sitter Home Visit Bandung
+# GoPet v2 — Home Visit & Skrining Luka Hewan
 
-GoPet adalah platform web untuk memesan **dokter hewan** dan **pet sitter** yang datang langsung ke rumah di Kota Bandung.
-Ini adalah pengembangan lanjutan dari **Proyek 1 D4 Teknik Informatika ULBI**: tampilannya dirombak total (GoPet v2) dan ditambah fitur sistem pakar, chat, pelacakan GPS, serta panel admin dengan rekening escrow, **tetap memakai database Proyek 1** (tabel `user`, `penyedia_jasa`, `pemesanan`, `pembayaran`, dll.).
+Prototipe akademik platform dokter hewan dan pet sitter di Bandung, berbasis Laravel 12, Blade, MariaDB dan FastAPI. Pengembangan lanjutan Proyek 1 ULBI. **Bukan perangkat diagnosis veteriner.**
 
-> Dibangun dengan **Laravel 12 + Blade** (tanpa React). Desain mengacu pada prototype yang dibuat di Google AI Studio.
-
----
-
-## ✨ Fitur
+## Fitur platform sebelumnya
 
 ### Pemilik Hewan
+
 - **Beranda & katalog mitra**: filter dokter/sitter, area Bandung, status ketersediaan, rating
 - **Pesan kunjungan 3 langkah**: pilih mitra & layanan → data anabul, jadwal, alamat → pembayaran (QRIS, e-wallet, Virtual Account, tunai). Biaya dihitung ulang di server, dan jadwal yang bentrok ditolak
 - **Cek Luka (sistem pakar MYCIN Certainty Factor)**: unggah foto luka, jawab 6 gejala, lalu dapatkan prediksi jenis luka, % keyakinan, tingkat urgensi, penanganan awal, dan dokter terdekat. Hasil bisa dikirim ke chat dokter atau langsung dilampirkan ke pesanan
@@ -34,107 +30,33 @@ Ini adalah pengembangan lanjutan dari **Proyek 1 D4 Teknik Informatika ULBI**: t
 - **Pencairan dana** ke mitra, hanya untuk layanan Selesai yang sudah Lunas
 - Data pelanggan dan kotak masuk pesan "Hubungi GoPet"
 
----
 
-## 💳 Pembayaran (Midtrans)
+## Pengembangan skrining AI (23 Desember 2026)
 
-QRIS, BCA VA, Mandiri VA, GoPay, dan OVO dibayar lewat **Midtrans Snap** (Sandbox untuk uji coba). Tunai dibayar di lokasi.
-Status pembayaran diperbarui lewat cek status API & webhook bertanda tangan (`signature_key`); mitra baru bisa menerima pesanan setelah lunas.
-Tanpa kunci Midtrans di `.env`, aplikasi berjalan dalam mode simulasi. Panduan lengkap: `CARA-PASANG.md` → *Pembayaran Online*.
+- YOLOv8n mendeteksi area potensial luka dan menampilkan bounding box serta confidence.
+- Certainty Factor (CF) dihitung ulang di server, terpisah dari confidence AI.
+- Foto privat, riwayat hasil, pengiriman hasil tersimpan kepada dokter dan review dokter.
+- Pembatasan Home Visit pada hasil skrining berurgensi darurat; AI yang gagal atau tidak mendeteksi luka tidak membatalkan hasil CF.
 
-## 🧠 Sistem Pakar Cek Luka (MYCIN)
+## Mulai menjalankan
 
-```
-CF(H,E)     = CF_pakar × CF_user
-CF_gabungan = CF1 + CF2 × (1 − CF1)
-```
+Ikuti [panduan instalasi](docs/DEPLOYMENT.md). Jalankan Laravel di port 8000 dan FastAPI di port 8001. Model `best.pt` disediakan terpisah; tanpa model, skrining manual tetap tersedia. Midtrans menggunakan konfigurasi sandbox untuk demonstrasi; jangan menggunakan kunci produksi.
 
-| Komponen | Isi |
-|---|---|
-| Hipotesis | Luka Terbuka, Abses, Jamur/Ringworm, Hot Spot, Luka Bakar |
-| Evidence | V01 (pola visual dari foto) + G01–G06 (gejala klinis) |
-| CF user | Tidak (0), Sedikit Yakin (0.4), Cukup Yakin (0.6), Yakin (0.8), Sangat Yakin (1.0) |
-| Urgensi | Perawatan Awal · Perlu Home Visit Dokter · Darurat Klinik |
+## Dokumentasi
 
-Basis pengetahuan dan rumusnya ada di [`app/Support/SistemPakar.php`](app/Support/SistemPakar.php).
-Browser hanya menampilkan hitungan langsung. **Hasil yang disimpan selalu dihitung ulang di server.**
+- [Arsitektur](docs/ARCHITECTURE.md)
+- [Model dan dataset](docs/AI_MODEL.md)
+- [Pengujian](docs/TESTING.md)
+- [Deployment](docs/DEPLOYMENT.md)
+- [Keamanan](docs/SECURITY.md)
+- [Changelog](docs/CHANGELOG.md)
+- [AI Service](ai-service/README.md)
+- [Panduan lama](CARA-PASANG.md) — gunakan panduan deployment baru untuk AI.
 
----
+## Status pengujian
 
-## 🛠️ Teknologi
+79 PHPUnit, 27 Pytest dan 17 Selenium lulus; 630 sampel JMeter final berhasil. API model asli 21/21 respons valid. Recall tingkat gambar hanya 14,29%; hasil negatif tidak menjamin hewan sehat. Rincian dan batasan terdapat dalam dokumentasi pengujian.
 
-| Bagian | Teknologi |
-|---|---|
-| Backend | Laravel 12, PHP 8.2+ |
-| Database | MySQL / MariaDB (database Proyek 1) |
-| Tampilan | Blade, Tailwind CSS v4, Alpine.js |
-| Animasi & grafik | Motion, anime.js, grafik SVG bergaya shadcn/ui |
-| Peta | Leaflet, Esri/OpenStreetMap, OSRM (rute jalan), Google Maps (opsional) |
-| Build | Vite |
+## Kredit
 
----
-
-## 🚀 Cara Menjalankan
-
-Kebutuhan: **PHP 8.2+**, **Composer**, **Node.js 20+**, **MySQL/MariaDB** (XAMPP).
-
-```bash
-composer install
-npm install
-cp .env.example .env        # Windows: copy .env.example .env
-php artisan key:generate
-```
-
-Atur nama database di `.env` (`DB_DATABASE=...`), lalu:
-
-```bash
-php artisan migrate          # database Proyek 1 yang sudah berisi data
-# atau
-php artisan migrate --seed   # HANYA untuk database kosong
-```
-
-> ⚠️ Jangan jalankan `migrate:fresh` di database yang sudah berisi data. Panduan lengkap & aman ada di [`CARA-PASANG.md`](CARA-PASANG.md).
-
-Jalankan di dua terminal:
-```bash
-php artisan serve
-npm run dev
-```
-
-Lalu buka **http://127.0.0.1:8000**.
-
----
-
-## 👤 Akun
-
-Pakai akun yang ada di tabel `user`. Untuk database baru (`migrate --seed`), semua sandinya **`12345678`**:
-
-| Peran | Email |
-|---|---|
-| Pemilik Hewan | pemilik@gmail.com |
-| Dokter Hewan | dokter@gmail.com |
-| Pet Sitter | sitter@gmail.com |
-| Admin | admin@gmail.com |
-
-Sandi lama yang masih berupa teks biasa otomatis diubah menjadi hash (bcrypt) saat akun itu login.
-
----
-
-## 📁 File Penting
-
-```
-app/Http/Controllers/   PemesananController, PembayaranController (Midtrans), MitraController, AdminController, AdminLayananController (CRUD layanan), SkriningController, LacakController, ChatController
-app/Models/             Model untuk tabel Proyek 1 (User → `user`, Pemesanan, Pembayaran, PenyediaJasa, Ulasan → `review_ratings`, ...)
-app/Support/            SistemPakar (MYCIN), Midtrans (payment gateway), GeoJarak (jarak & ongkos), RuteJalan (OSRM), Icons
-resources/views/        pemilik/, mitra/, admin/, components/ (grafik), partials/
-resources/js/app.js     komponen Alpine: pemesanan, chat, lacak GPS, cek luka, animasi grafik
-database/migrations/    2026_12_05_*: hanya MENAMBAH kolom/tabel ke database Proyek 1
-```
-
-Panduan pemasangan, daftar kolom tambahan, dan bug Proyek 1 yang diperbaiki ada di [`CARA-PASANG.md`](CARA-PASANG.md).
-
----
-
-## 👩‍💻 Pengembang
-
-**Jinten Anggraeni** (714250044) · D4 Teknik Informatika, Universitas Logistik dan Bisnis Internasional (ULBI), Bandung
+Pengembang awal yang tercantum dalam README sebelumnya: Jinten Anggraeni (714250044), D4 Teknik Informatika, Universitas Logistik dan Bisnis Internasional (ULBI). Pengembangan lanjutan skrining AI oleh tim GoPet; daftar kontribusi individual mengikuti konfirmasi tim dan riwayat Git.

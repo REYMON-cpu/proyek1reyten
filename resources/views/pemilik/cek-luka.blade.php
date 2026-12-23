@@ -12,18 +12,18 @@
         'awal' => $awal,
     ];
 @endphp
-<section x-data="cekLuka(@js($cfgCek))" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-7">
+<section x-data="cekLuka(@js($cfgCek))" @pageshow.window="sedangSkrining = false" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-7">
     {{-- Judul + alur 3 langkah --}}
     <div class="space-y-5 border-b border-slate-200 pb-6" data-muncul>
         <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
             <div class="space-y-1.5 max-w-2xl">
-                <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#14533C]">Pra-Diagnosa Hibrida · Foto Luka &amp; Sistem Pakar</p>
+                <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#14533C]">Skrining Hibrida · GoPet AI &amp; Sistem Pakar</p>
                 <h1 class="font-display text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">Cek Luka &amp; Pilih Dokter Terdekat</h1>
                 <p class="text-sm text-slate-600 leading-relaxed">Periksa kondisi anabul dalam 3 langkah ringkas: unggah foto luka, jawab gejala singkat, lalu pilih Dokter Hewan terdekat berdasarkan jarak peta Bandung.</p>
             </div>
             <div class="bg-amber-50/90 border border-amber-200 rounded-xl px-4 py-3 text-xs text-amber-950 max-w-md flex items-start gap-2.5">
                 <x-icon name="alert" class="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-                <span><strong>Catatan Medis:</strong> Hasil ini merupakan skrining awal (<em>Certainty Factor</em>), bukan pengganti diagnosis resmi Dokter Hewan.</span>
+                <span><strong>Catatan Medis:</strong> Hasil AI dan Certainty Factor merupakan skrining awal, bukan diagnosis. Tidak adanya deteksi AI tidak memastikan hewan bebas luka.</span>
             </div>
         </div>
 
@@ -44,8 +44,11 @@
         <div class="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800">{{ $errors->first() }}</div>
     @endif
 
-    <form method="POST" action="{{ route('skrining.simpan') }}" enctype="multipart/form-data" class="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+    <form method="POST" action="{{ route('skrining.simpan') }}" enctype="multipart/form-data" @submit="mulaiSkrining($event)" :aria-busy="sedangSkrining" class="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
         @csrf
+        @if ($dimuat)
+            <input type="hidden" name="skrining_tersimpan_id" value="{{ $dimuat->id }}">
+        @endif
         <input type="hidden" name="pola_visual" :value="visual">
         <input type="hidden" name="penyedia_jasa_id" :value="dokterId ?? ''">
         @foreach ($pakar['gejala'] as $kode => $g)
@@ -123,7 +126,10 @@
                         </div>
                     </div>
                 </div>
-                <p x-show="fotoGalat" x-text="fotoGalat" x-cloak class="text-xs text-red-600 font-medium"></p>
+                <div x-show="fotoGalat" x-cloak class="text-xs text-red-600 font-medium" role="alert">
+                    <p x-text="fotoGalat"></p>
+                    <button type="button" @click="hapusFoto()" class="mt-1 underline">Lanjut tanpa foto</button>
+                </div>
 
                 {{-- Pola visual --}}
                 <div class="space-y-2.5 pt-2 border-t border-slate-100">
@@ -189,7 +195,7 @@
                 </div>
 
                 <div class="pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
-                    <span class="text-[11px] text-slate-500">Hasil prediksi diperbarui otomatis. Simpan supaya tercatat di akun Anda.</span>
+                    <span class="text-[11px] text-slate-500">Prediksi CF diperbarui otomatis. Simpan untuk mencatat hasil dan menganalisis foto jika model AI tersedia.</span>
                     <button type="submit" name="aksi" value="simpan" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-800 text-xs font-semibold hover:bg-slate-50 cursor-pointer">
                         <x-icon name="file-text" class="w-4 h-4 text-[#14533C]" /> <span>Simpan Catatan Skrining</span>
                     </button>
@@ -199,11 +205,81 @@
 
         {{-- ================= KANAN: hasil, penanganan, dokter, jejak CF ================= --}}
         <div class="lg:col-span-6 space-y-6">
-            {{-- Hasil utama --}}
+
+
+            {{-- Hasil analisis visual AI tersimpan --}}
+            @if ($dimuat)
+                <div id="hasil-ai-tersimpan" class="space-y-3">
+                    <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+                        <p class="text-xs font-bold text-emerald-900">
+                            Hasil Skrining Tersimpan #{{ $dimuat->id }}
+                        </p>
+                        <p class="text-[11px] text-emerald-800 mt-1">
+                            {{ $dimuat->nama_hewan }} -
+                            {{ $dimuat->created_at?->format('d/m/Y H:i') }}
+                        </p>
+                        <p class="text-[11px] text-emerald-800 mt-1">
+                            Panel ini menampilkan hasil skrining sebelumnya. Perubahan foto atau jawaban saat ini tidak mengubah hasil tersimpan.
+                        </p>
+                        <p class="text-xs font-semibold text-emerald-900 mt-2">
+                            Certainty Factor tersimpan: {{ $dimuat->cf_persen }}%
+                            - {{ $dimuat->label_hasil }}
+                        </p>
+
+                    <p id="urgensi-tersimpan"
+                       class="text-xs font-bold {{ $dimuat->warnaUrgensi() }}">
+                        Tingkat Urgensi Tersimpan: {{ $dimuat->urgensi }}
+                    </p>
+                    @if ($dimuat->urgensi === 'Darurat Klinik')
+                        <p class="text-xs font-semibold text-red-800">
+                            Segera ke klinik hewan; jangan menunggu Home Visit.
+                        </p>
+                    @endif
+                    </div>
+
+                    @include('partials.hasil-ai-luka', [
+                        'skrining' => $dimuat
+                    ])
+                    @include('partials.review-skrining')
+                </div>
+            @else
+                <div class="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
+                    <p class="text-[11px] font-semibold uppercase tracking-wider text-[#14533C]">
+                        GoPet AI
+                    </p>
+
+                    <h3 class="text-base font-bold text-slate-900">
+                        Analisis Visual Luka
+                    </h3>
+
+                    <p class="text-xs text-slate-600 leading-relaxed">
+                        Unggah foto luka dan simpan skrining untuk menjalankan
+                        analisis visual menggunakan YOLOv8n.
+                    </p>
+
+                    <div class="rounded-xl border-2 border-dashed border-slate-200
+                        bg-slate-50 p-6 text-center space-y-2">
+
+                        <x-icon name="camera"
+                            class="w-8 h-8 mx-auto text-slate-400" />
+
+                        <p class="text-xs font-semibold text-slate-700">
+                            Menunggu analisis foto
+                        </p>
+
+                        <p class="text-[11px] text-slate-500">
+                            Jika model AI tersedia, hasil deteksi, bounding box, dan confidence
+                            ditampilkan setelah skrining disimpan.
+                        </p>
+                    </div>
+                </div>
+            @endif
+
+            {{-- Hasil utama CF (bukan confidence AI) --}}
             <div class="bg-white border border-slate-200 rounded-2xl p-6 space-y-5" data-muncul>
                 <div class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
                     <div>
-                        <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#14533C]">Hasil Pra-Diagnosa · <span x-text="namaAnabul"></span></p>
+                        <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#14533C]">Prediksi CF saat ini · <span x-text="namaAnabul"></span></p>
                         <h2 class="font-display text-xl sm:text-2xl font-bold text-slate-900 mt-1" x-text="hasil.utama.label"></h2>
                         <p class="text-xs font-mono text-slate-500 mt-0.5" x-text="hasil.utama.nama_medis"></p>
                     </div>
@@ -257,7 +333,7 @@
                         </template>
                     </ul>
                 </div>
-                <p class="sm:col-span-2 text-[11px] text-slate-500 border-t border-slate-100 pt-3">Rekomendasi layanan: <strong class="text-slate-800" x-text="hasil.utama.rekomendasi"></strong></p>
+                <p class="sm:col-span-2 text-[11px] text-slate-500 border-t border-slate-100 pt-3">Rekomendasi layanan: <strong class="text-slate-800" x-text="hasil.urgensi === 'Darurat Klinik' ? 'Segera ke klinik hewan; jangan menunggu Home Visit.' : hasil.utama.rekomendasi"></strong></p>
             </div>
 
             {{-- Langkah 3: pilih dokter terdekat --}}
@@ -302,14 +378,21 @@
                 <div x-show="dokterAktif" class="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200">
                     <div class="text-xs text-slate-600">Dokter dipilih: <strong class="text-slate-900" x-text="dokterAktif?.nama"></strong></div>
                     <div class="flex flex-wrap items-center gap-2.5">
+                        @if ($dimuat)
+                            <p class="w-full text-xs text-slate-600">Teruskan hasil #{{ $dimuat->id }} ({{ $dimuat->nama_hewan }}), bukan perubahan formulir saat ini.</p>
+                            <button type="submit" name="aksi" value="chat_tersimpan" class="px-4 py-2 rounded-xl bg-[#14533C] text-white text-xs font-bold">Chat hasil #{{ $dimuat->id }}</button>
+                            @if ($dimuat->urgensi !== 'Darurat Klinik')
+                                <button type="submit" name="aksi" value="pesan_tersimpan" :disabled="!dokterAktif?.bisaDipesan || hasil.urgensi === 'Darurat Klinik'" class="px-4 py-2 rounded-xl border text-xs font-bold disabled:opacity-40">Pesan dengan hasil #{{ $dimuat->id }}</button>
+                            @endif
+                        @endif
                         <button type="submit" name="aksi" value="chat"
                                 class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-800 text-xs font-semibold hover:bg-slate-50 cursor-pointer">
-                            <x-icon name="message-square" class="w-3.5 h-3.5 text-[#14533C]" /> <span>Kirim ke Chat</span>
+                            <x-icon name="message-square" class="w-3.5 h-3.5 text-[#14533C]" /> <span>Chat dengan skrining baru</span>
                         </button>
-                        <button type="submit" name="aksi" value="pesan" :disabled="!dokterAktif?.bisaDipesan"
+                        <button type="submit" name="aksi" value="pesan" :disabled="!dokterAktif?.bisaDipesan || hasil.urgensi === 'Darurat Klinik'"
                                 :title="dokterAktif?.bisaDipesan ? '' : 'Dokter ini sedang tidak menerima pesanan'"
                                 class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#14533C] text-white text-xs font-bold hover:bg-[#0F3F2E] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
-                            <x-icon name="calendar" class="w-3.5 h-3.5" /> <span>Pesan Dokter Ini</span>
+                            <x-icon name="calendar" class="w-3.5 h-3.5" /> <span>Pesan dengan skrining baru</span>
                         </button>
                     </div>
                 </div>
@@ -321,7 +404,7 @@
                         class="w-full px-6 py-4 flex items-center justify-between gap-4 text-left cursor-pointer hover:bg-slate-50/70 transition-colors">
                     <span>
                         <span class="block text-xs font-bold text-slate-900">Detail Perhitungan Sistem Pakar (Rumus MYCIN Certainty Factor)</span>
-                        <span class="block text-[11px] text-slate-500 mt-0.5 font-mono">CF(H,E) = CF_pakar × CF_user · CF_gabungan = CF₁ + CF₂(1 − CF₁)</span>
+                        <span class="block text-[11px] text-slate-500 mt-0.5 font-mono">CF(H,E) = CF_pakar × CF_user · CF_gabungan = CF1 + CF2(1 − CF1)</span>
                     </span>
                     <span class="text-slate-500 transition-transform shrink-0" :class="tampilJejak && 'rotate-180'"><x-icon name="chevron-down" class="w-4 h-4" /></span>
                 </button>
@@ -360,6 +443,19 @@
             </div>
         </div>
     </form>
+
+    {{-- Indikator proses; tidak mengubah payload formulir native. --}}
+    <template x-teleport="body">
+        <div x-show="sedangSkrining" x-cloak class="fixed inset-0 z-[9999] bg-slate-900/60 flex items-center justify-center p-5" role="status" aria-live="polite">
+            <div class="w-full max-w-sm rounded-2xl bg-white p-7 text-center shadow-xl space-y-4">
+                <div class="mx-auto h-12 w-12 rounded-full border-4 border-emerald-100 border-t-[#14533C] motion-safe:animate-spin" aria-hidden="true"></div>
+                <p class="text-[11px] font-bold tracking-widest text-[#14533C]">GOPET AI</p>
+                <h2 class="text-lg font-bold text-slate-900" x-text="fotoUrl ? 'Menganalisis foto luka' : 'Memproses skrining'"></h2>
+                <p class="text-sm text-slate-600" x-text="fotoUrl ? 'Sistem memproses foto dan menyimpan hasil skrining.' : 'Sistem menyimpan hasil skrining berdasarkan gejala.'"></p>
+                <p class="text-xs text-slate-500">Mohon tunggu. Jangan muat ulang halaman atau kirim formulir kembali.</p>
+            </div>
+        </div>
+    </template>
 
     {{-- Riwayat Cek Luka tersimpan --}}
     @if ($riwayat->isNotEmpty())

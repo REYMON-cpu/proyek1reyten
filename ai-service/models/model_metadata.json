@@ -1,0 +1,87 @@
+{
+  "model_name": "GoPet Wound Detection V3",
+  "architecture": "YOLOv8n",
+  "version": "3.0.0-experimental",
+  "class_names": [
+    "wound"
+  ],
+  "training_imgsz": 960,
+  "inference_imgsz": 640,
+  "best_epoch": 22,
+  "total_epochs": 37,
+  "validation_images": 48,
+  "validation_instances": 30,
+  "precision": 0.5486,
+  "recall": 0.36667,
+  "f1": 0.43955,
+  "map50": 0.31249,
+  "map50_95": 0.10201,
+  "clinical_validation": false,
+  "test_evaluation_completed": true,
+  "sha256": "c5bccbe4f9d4efff5597f87919e65693d99941cae7654a05f3935597f4334ef9",
+  "service_model_version": "wound-yolov8n-v3-experimental",
+  "weight_file": "best.pt",
+  "weight_bytes": 6570538,
+  "deployment_confidence_threshold": 0.25,
+  "dataset_final": {
+    "train": 191,
+    "validation": 48,
+    "test": 21,
+    "total": 260,
+    "individual_photo_rights_verified": false
+  },
+  "test_object_detection": {
+    "images": 21,
+    "instances": 9,
+    "precision": 0.31087,
+    "recall": 0.22222,
+    "f1": 0.25918,
+    "map50": 0.15854,
+    "map50_95": 0.08488,
+    "evaluation_conf": 0.001,
+    "source": "prior Colab experiment record; archive retained separately"
+  },
+  "test_image_level_api": {
+    "model_version": "wound-yolov8n-v3-experimental",
+    "model_sha256": "c5bccbe4f9d4efff5597f87919e65693d99941cae7654a05f3935597f4334ef9",
+    "device": "cpu",
+    "evaluation_type": "image_level",
+    "deployment_threshold_expected": 0.25,
+    "clinical_validation": false,
+    "excluded_image": "cat18_jpg.rf.6cbb5bf0faf5fc4a868c62fe8d163610.jpg",
+    "dataset_images": 21,
+    "positive_images": 7,
+    "negative_images": 14,
+    "ground_truth_boxes": 9,
+    "contract_passed": 21,
+    "contract_failed": 0,
+    "confusion_matrix": {
+      "TP": 1,
+      "TN": 14,
+      "FP": 0,
+      "FN": 6
+    },
+    "metrics_complete": true,
+    "metrics": {
+      "accuracy": 0.7142857142857143,
+      "precision": 1.0,
+      "recall": 0.14285714285714285,
+      "specificity": 1.0,
+      "f1": 0.25
+    },
+    "latency_ms": {
+      "mean": 1412.450928568086,
+      "median": 114.03689999133348,
+      "min": 67.85759993363172,
+      "max": 27230.43080000207,
+      "p95": 189.57509996835142
+    }
+  },
+  "updated_at": "2026-12-23",
+  "limitations": [
+    "low recall",
+    "small imbalanced dataset",
+    "individual photo provenance unverified",
+    "not a veterinary diagnosis"
+  ]
+}

@@ -20,6 +20,7 @@
         ['mitra.tarif', 'Ajukan Tarif Klinik', 'badge-dollar'],
         ['mitra.profil', 'Profil Mitra', 'user'],
     ];
+    if ($dokter) { array_splice($menuMitra, 2, 0, [['mitra.skrining-pasien', 'Skrining Pasien', 'clipboard']]); }
     $sedangBertugas = in_array($mitra->status_ketersediaan, ['Dalam Perjalanan', 'Sedang Memeriksa'], true);
 @endphp
 <body x-data="{ menuHp: false }" class="min-h-screen bg-[#F8FAF9] text-slate-900 font-sans antialiased">

@@ -104,6 +104,8 @@ Route::middleware(['auth', 'role:pemilik,dokter,sitter'])->prefix('api-chat')->n
 // Foto profil mitra (publik: tampil di katalog & beranda)
 Route::get('/foto-mitra/{mitra}', [MitraController::class, 'fotoPublik'])->name('foto-mitra');
 
+Route::get('/cek-luka/{skrining}/detail', [SkriningController::class, 'detail'])->middleware(['auth', 'role:pemilik,dokter'])->name('skrining.detail');
+
 // Foto Cek Luka: hanya pemiliknya & dokter yang dikirimi hasil skrining
 Route::get('/cek-luka/{skrining}/foto', [SkriningController::class, 'foto'])->middleware(['auth', 'role:pemilik,dokter,sitter'])->name('skrining.foto');
 
@@ -115,6 +117,8 @@ Route::get('/cek-luka/{skrining}/foto', [SkriningController::class, 'foto'])->mi
 Route::middleware(['auth', 'role:dokter,sitter'])->prefix('mitra')->name('mitra.')->group(function () {
     Route::get('/', [MitraController::class, 'dashboard'])->name('dashboard');
     Route::get('/jadwal', [MitraController::class, 'jadwal'])->name('jadwal');
+    Route::get('/skrining-pasien', [\App\Http\Controllers\SkriningPasienController::class, 'index'])->middleware('role:dokter')->name('skrining-pasien');
+    Route::post('/skrining-pasien/{skrining}/review', [\App\Http\Controllers\SkriningPasienController::class, 'review'])->middleware('role:dokter')->name('skrining-pasien.review');
     Route::get('/rekam-medis', [MitraController::class, 'rekamMedis'])->name('rekam-medis');
     Route::get('/keuangan', [MitraController::class, 'keuangan'])->name('keuangan');
     Route::get('/tarif', [MitraController::class, 'tarif'])->name('tarif');

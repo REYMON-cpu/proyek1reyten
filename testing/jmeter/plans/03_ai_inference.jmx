@@ -1,0 +1,270 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3">
+  <hashTree>
+    <TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="GoPet - Smoke Testing" enabled="true">
+      <boolProp name="TestPlan.functional_mode">false</boolProp>
+      <boolProp name="TestPlan.serialize_threadgroups">false</boolProp>
+      <elementProp name="TestPlan.user_defined_variables" elementType="Arguments">
+        <collectionProp name="Arguments.arguments" />
+      </elementProp>
+    </TestPlan>
+    <hashTree>
+      <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="GoPet AI Inference Load" enabled="true">
+        <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+        <stringProp name="ThreadGroup.num_threads">${__P(users,1)}</stringProp>
+        <stringProp name="ThreadGroup.ramp_time">${__P(ramp,1)}</stringProp>
+        <boolProp name="ThreadGroup.scheduler">false</boolProp>
+        <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController">
+          <boolProp name="LoopController.continue_forever">false</boolProp>
+          <stringProp name="LoopController.loops">${__P(loops,3)}</stringProp>
+        </elementProp>
+      </ThreadGroup>
+      <hashTree>
+        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="JM10 - AI Health Check" enabled="true">
+          <stringProp name="HTTPSampler.domain">127.0.0.1</stringProp>
+          <stringProp name="HTTPSampler.port">8001</stringProp>
+          <stringProp name="HTTPSampler.protocol">http</stringProp>
+          <stringProp name="HTTPSampler.path">/health</stringProp>
+          <stringProp name="HTTPSampler.method">GET</stringProp>
+          <stringProp name="HTTPSampler.connect_timeout">5000</stringProp>
+          <stringProp name="HTTPSampler.response_timeout">60000</stringProp>
+          <stringProp name="HTTPSampler.implementation">HttpClient4</stringProp>
+          <boolProp name="HTTPSampler.follow_redirects">false</boolProp>
+          <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+          <boolProp name="HTTPSampler.auto_redirects">false</boolProp>
+          <elementProp name="HTTPsampler.Arguments" elementType="Arguments">
+            <collectionProp name="Arguments.arguments" />
+          </elementProp>
+        </HTTPSamplerProxy>
+        <hashTree>
+          <JSR223Assertion guiclass="TestBeanGUI" testclass="JSR223Assertion" testname="Validate AI Health" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="cacheKey">true</stringProp>
+            <stringProp name="script">
+import groovy.json.JsonSlurper
+
+try {
+    assert prev.getResponseCode() == '200'
+
+    def data = new JsonSlurper().parseText(
+        prev.getResponseDataAsString()
+    )
+
+    assert data.service == 'gopet-ai'
+    assert data.status == 'running'
+    assert data.model_ready == true
+    assert data.model_status == 'ready'
+    assert data.model_version == 'wound-yolov8n-v3-experimental'
+
+} catch (Throwable e) {
+    AssertionResult.setFailure(true)
+    AssertionResult.setFailureMessage(
+        'Health validation failed: ' + e.message
+    )
+}
+</stringProp>
+          </JSR223Assertion>
+          <hashTree />
+        </hashTree>
+        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="JM11 - AI Predict Fixture 01" enabled="true">
+          <stringProp name="HTTPSampler.domain">127.0.0.1</stringProp>
+          <stringProp name="HTTPSampler.port">8001</stringProp>
+          <stringProp name="HTTPSampler.protocol">http</stringProp>
+          <stringProp name="HTTPSampler.path">/predict</stringProp>
+          <stringProp name="HTTPSampler.method">POST</stringProp>
+          <stringProp name="HTTPSampler.connect_timeout">5000</stringProp>
+          <stringProp name="HTTPSampler.response_timeout">60000</stringProp>
+          <stringProp name="HTTPSampler.implementation">HttpClient4</stringProp>
+          <boolProp name="HTTPSampler.follow_redirects">false</boolProp>
+          <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+          <boolProp name="HTTPSampler.auto_redirects">false</boolProp>
+          <elementProp name="HTTPsampler.Arguments" elementType="Arguments">
+            <collectionProp name="Arguments.arguments" />
+          </elementProp>
+          <boolProp name="HTTPSampler.DO_MULTIPART_POST">true</boolProp>
+          <elementProp name="HTTPsampler.Files" elementType="HTTPFileArgs">
+            <collectionProp name="HTTPFileArgs.files">
+              <elementProp name="D:\Proyek 1 Final\proyek1\proyek1\testing\jmeter\fixtures\01_wound_detected.jpg" elementType="HTTPFileArg">
+                <stringProp name="File.path">D:\Proyek 1 Final\proyek1\proyek1\testing\jmeter\fixtures\01_wound_detected.jpg</stringProp>
+                <stringProp name="File.paramname">file</stringProp>
+                <stringProp name="File.mimetype">image/jpeg</stringProp>
+              </elementProp>
+            </collectionProp>
+          </elementProp>
+        </HTTPSamplerProxy>
+        <hashTree>
+          <JSR223Assertion guiclass="TestBeanGUI" testclass="JSR223Assertion" testname="Validate Real AI Prediction" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="cacheKey">true</stringProp>
+            <stringProp name="script">
+import groovy.json.JsonSlurper
+
+try {
+    assert prev.getResponseCode() == '200'
+
+    def data = new JsonSlurper().parseText(
+        prev.getResponseDataAsString()
+    )
+
+    assert data.status == 'success'
+    assert data.model_ready == true
+    assert data.is_simulation == false
+    assert data.model_version == 'wound-yolov8n-v3-experimental'
+
+    assert data.wound_detected instanceof Boolean
+    assert data.detection_count instanceof Number
+    assert data.detection_count &gt;= 0
+    assert data.detections instanceof List
+    assert data.detections.size() == data.detection_count
+
+    assert data.wound_detected == (data.detection_count &gt; 0)
+
+    assert data.image.width &gt; 0
+    assert data.image.height &gt; 0
+
+    if (data.detection_count == 0) {
+        assert data.max_confidence == null
+    } else {
+        assert data.max_confidence &gt;= 0
+        assert data.max_confidence &lt;= 1
+
+        data.detections.each { detection -&gt;
+            assert detection.class_name == 'wound'
+            assert detection.class_id == 0
+            assert detection.confidence &gt;= 0
+            assert detection.confidence &lt;= 1
+
+            def box = detection.bbox_normalized
+
+            assert box != null
+            assert box.x1 &gt;= 0
+            assert box.y1 &gt;= 0
+            assert box.x2 &lt;= 1
+            assert box.y2 &lt;= 1
+            assert box.x2 &gt; box.x1
+            assert box.y2 &gt; box.y1
+        }
+
+        def maximum = data.detections.collect {
+            it.confidence
+        }.max()
+
+        assert Math.abs(
+            maximum.doubleValue() -
+            data.max_confidence.doubleValue()
+        ) &lt;= 0.0001
+    }
+
+} catch (Throwable e) {
+    AssertionResult.setFailure(true)
+    AssertionResult.setFailureMessage(
+        'Prediction validation failed: ' + e.message
+    )
+}
+</stringProp>
+          </JSR223Assertion>
+          <hashTree />
+        </hashTree>
+        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="JM12 - AI Predict Fixture 02" enabled="true">
+          <stringProp name="HTTPSampler.domain">127.0.0.1</stringProp>
+          <stringProp name="HTTPSampler.port">8001</stringProp>
+          <stringProp name="HTTPSampler.protocol">http</stringProp>
+          <stringProp name="HTTPSampler.path">/predict</stringProp>
+          <stringProp name="HTTPSampler.method">POST</stringProp>
+          <stringProp name="HTTPSampler.connect_timeout">5000</stringProp>
+          <stringProp name="HTTPSampler.response_timeout">60000</stringProp>
+          <stringProp name="HTTPSampler.implementation">HttpClient4</stringProp>
+          <boolProp name="HTTPSampler.follow_redirects">false</boolProp>
+          <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+          <boolProp name="HTTPSampler.auto_redirects">false</boolProp>
+          <elementProp name="HTTPsampler.Arguments" elementType="Arguments">
+            <collectionProp name="Arguments.arguments" />
+          </elementProp>
+          <boolProp name="HTTPSampler.DO_MULTIPART_POST">true</boolProp>
+          <elementProp name="HTTPsampler.Files" elementType="HTTPFileArgs">
+            <collectionProp name="HTTPFileArgs.files">
+              <elementProp name="D:\Proyek 1 Final\proyek1\proyek1\testing\jmeter\fixtures\02_wound_missed.jpg" elementType="HTTPFileArg">
+                <stringProp name="File.path">D:\Proyek 1 Final\proyek1\proyek1\testing\jmeter\fixtures\02_wound_missed.jpg</stringProp>
+                <stringProp name="File.paramname">file</stringProp>
+                <stringProp name="File.mimetype">image/jpeg</stringProp>
+              </elementProp>
+            </collectionProp>
+          </elementProp>
+        </HTTPSamplerProxy>
+        <hashTree>
+          <JSR223Assertion guiclass="TestBeanGUI" testclass="JSR223Assertion" testname="Validate Real AI Prediction" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="cacheKey">true</stringProp>
+            <stringProp name="script">
+import groovy.json.JsonSlurper
+
+try {
+    assert prev.getResponseCode() == '200'
+
+    def data = new JsonSlurper().parseText(
+        prev.getResponseDataAsString()
+    )
+
+    assert data.status == 'success'
+    assert data.model_ready == true
+    assert data.is_simulation == false
+    assert data.model_version == 'wound-yolov8n-v3-experimental'
+
+    assert data.wound_detected instanceof Boolean
+    assert data.detection_count instanceof Number
+    assert data.detection_count &gt;= 0
+    assert data.detections instanceof List
+    assert data.detections.size() == data.detection_count
+
+    assert data.wound_detected == (data.detection_count &gt; 0)
+
+    assert data.image.width &gt; 0
+    assert data.image.height &gt; 0
+
+    if (data.detection_count == 0) {
+        assert data.max_confidence == null
+    } else {
+        assert data.max_confidence &gt;= 0
+        assert data.max_confidence &lt;= 1
+
+        data.detections.each { detection -&gt;
+            assert detection.class_name == 'wound'
+            assert detection.class_id == 0
+            assert detection.confidence &gt;= 0
+            assert detection.confidence &lt;= 1
+
+            def box = detection.bbox_normalized
+
+            assert box != null
+            assert box.x1 &gt;= 0
+            assert box.y1 &gt;= 0
+            assert box.x2 &lt;= 1
+            assert box.y2 &lt;= 1
+            assert box.x2 &gt; box.x1
+            assert box.y2 &gt; box.y1
+        }
+
+        def maximum = data.detections.collect {
+            it.confidence
+        }.max()
+
+        assert Math.abs(
+            maximum.doubleValue() -
+            data.max_confidence.doubleValue()
+        ) &lt;= 0.0001
+    }
+
+} catch (Throwable e) {
+    AssertionResult.setFailure(true)
+    AssertionResult.setFailureMessage(
+        'Prediction validation failed: ' + e.message
+    )
+}
+</stringProp>
+          </JSR223Assertion>
+          <hashTree />
+        </hashTree>
+      </hashTree>
+    </hashTree>
+  </hashTree>
+</jmeterTestPlan>

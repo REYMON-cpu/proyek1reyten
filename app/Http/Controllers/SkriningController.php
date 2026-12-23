@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ChatPesan;
 use App\Models\PenyediaJasa;
 use App\Models\SkriningLuka;
+use App\Services\WoundDetectionService;
 use App\Support\GeoJarak;
 use App\Support\SistemPakar;
 use Illuminate\Http\RedirectResponse;
@@ -51,24 +52,28 @@ class SkriningController extends Controller
                 'anabul' => old('anabul', $dimuat ? ($dimuat->id_hewan ?: 'manual-'.strtolower($dimuat->jenis_hewan)) : ($hewan->first()?->id ?? 'manual-kucing')),
                 'lokasi' => (int) old('lokasi', $dimuat->lokasi_idx ?? $this->lokasiTerdekat($user->lat, $user->lng, $lokasi)),
                 'visual' => old('pola_visual', $dimuat->pola_visual ?? 'luka-terbuka'),
-                'jawaban' => array_map('floatval', (array) old('jawaban', $dimuat->jawaban ?? ['G01' => 0.8, 'G04' => 0.6])),
+                'jawaban' => array_map('floatval', (array) old('jawaban', $dimuat->jawaban ?? [])),
                 'dokter' => (int) old('penyedia_jasa_id', $dimuat->id_penyedia ?? 0) ?: null,
             ],
             'dimuat' => $dimuat,
+            'reviews' => $dimuat ? $this->reviewUntuk($dimuat, $user) : collect(),
             'riwayat' => $user->skriningLuka()->latest('id_skrining')->take(6)->get(),
         ]);
     }
 
     /**
      * Simpan hasil skrining. aksi:
-     *  - simpan → hanya simpan ke riwayat
-     *  - chat   → simpan + kirim ringkasan ke chat dokter yang dipilih
-     *  - pesan  → simpan + lanjut ke halaman Pesan Kunjungan dengan dokter & keluhan terisi
+     *  - simpan â†’ hanya simpan ke riwayat
+     *  - chat   â†’ simpan + kirim ringkasan ke chat dokter yang dipilih
+     *  - pesan  â†’ simpan + lanjut ke halaman Pesan Kunjungan dengan dokter & keluhan terisi
      */
-    public function simpan(Request $request): RedirectResponse
+    public function simpan(Request $request, WoundDetectionService $aiService): RedirectResponse
     {
         $user = $request->user();
         $lokasi = config('gopet.lokasi_bandung');
+        if (in_array($request->input('aksi'), ['chat_tersimpan', 'pesan_tersimpan'], true)) {
+            return $this->teruskan($request);
+        }
         $nilaiSah = SistemPakar::nilaiKeyakinan();
 
         $data = $request->validate([
@@ -122,9 +127,23 @@ class SkriningController extends Controller
         // Hasil dihitung ulang di server (angka dari browser tidak dipercaya)
         $hasil = SistemPakar::hitung($data['pola_visual'], $jawaban);
 
+        if ($data['aksi'] === 'pesan' && $hasil['urgensi'] === 'Darurat Klinik') {
+            return back()->withInput()->withErrors(['aksi' => 'Segera hubungi klinik hewan. Jangan menunggu Home Visit.']);
+        }
+
         $foto = $request->file('foto');
 
-        $skrining = $user->skriningLuka()->create([
+        $ai = $foto ? $aiService->predict($foto) : null;
+        $aiReady = ($ai['model_ready'] ?? false) === true
+            && ($ai['is_simulation'] ?? true) === false;
+
+        $fotoPath = $foto?->store('foto-luka', 'local');
+        if ($foto && ! $fotoPath) {
+            return back()->withInput()->withErrors(['foto' => 'Foto gagal disimpan. Silakan coba lagi.']);
+        }
+
+        try {
+            $skrining = $user->skriningLuka()->create([
             'id_hewan' => $hewan?->id,
             'nama_hewan' => $namaHewan,
             'jenis_hewan' => $jenis,
@@ -135,10 +154,25 @@ class SkriningController extends Controller
             'cf_persen' => $hasil['utama']['persen'],
             'urgensi' => $hasil['urgensi'],
             'ranking' => array_map(fn ($k) => ['id' => $k['id'], 'label' => $k['label'], 'persen' => $k['persen']], $hasil['ranking']),
-            'foto' => $foto?->store('foto-luka'), // storage privat
+            'foto' => $fotoPath,
             'foto_nama' => $foto?->getClientOriginalName(),
-            'id_penyedia' => $dokter?->id,
-        ]);
+            'id_penyedia' => $data['aksi'] === 'chat' ? $dokter?->id : null,
+            'dibagikan_at' => $data['aksi'] === 'chat' ? now() : null,
+            'ai_status' => $ai['status'] ?? 'no_image',
+            'ai_wound_detected' => $aiReady ? $ai['wound_detected'] : null,
+            'ai_confidence' => $aiReady ? $ai['max_confidence'] : null,
+            'ai_detection_count' => $aiReady ? $ai['detection_count'] : null,
+            'ai_detections' => $aiReady ? $ai['detections'] : null,
+            'ai_image' => $aiReady ? $ai['image'] : null,
+            'ai_model_version' => $aiReady ? $ai['model_version'] : null,
+            'ai_analyzed_at' => $aiReady ? now() : null,
+            ]);
+        } catch (\Throwable $exception) {
+            if ($fotoPath) {
+                Storage::disk('local')->delete($fotoPath);
+            }
+            throw $exception;
+        }
 
         $namaLokasi = trim(explode('(', $lokasi[$data['lokasi']]['label'])[0]);
 
@@ -171,6 +205,64 @@ class SkriningController extends Controller
             ->with('status', 'Hasil skrining berhasil disimpan ke riwayat Cek Luka Anda.');
     }
 
+    private function teruskan(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'skrining_tersimpan_id' => ['required', 'integer'],
+            'penyedia_jasa_id' => ['required', 'integer'],
+        ]);
+        $user = $request->user();
+        $s = $user->skriningLuka()->findOrFail($data['skrining_tersimpan_id']);
+        $dokter = PenyediaJasa::diKatalog()->jenis('Dokter Hewan')->findOrFail($data['penyedia_jasa_id']);
+        if ($request->input('aksi') === 'pesan_tersimpan') {
+            if ($s->urgensi === 'Darurat Klinik' || ! $dokter->bisaDipesan()) {
+                return back()->withErrors(['aksi' => 'Home Visit tidak tersedia atau tidak sesuai urgensi skrining.']);
+            }
+            return redirect()->route('pesan.create', [
+                'mitra' => $dokter->id, 'lokasi' => $s->lokasi_idx,
+                'hewan' => $s->id_hewan, 'skrining' => $s->id,
+            ]);
+        }
+        // Satu dokter penerima langsung per skrining; jangan mencabut akses penerima lama.
+        $sent = \Illuminate\Support\Facades\DB::transaction(function () use ($user, $s, $dokter) {
+            $locked = $user->skriningLuka()->lockForUpdate()->findOrFail($s->id);
+            if ($locked->dibagikan_at && $locked->id_penyedia && (int) $locked->id_penyedia !== (int) $dokter->id) {
+                return false;
+            }
+            $locked->update(['id_penyedia' => $dokter->id, 'dibagikan_at' => now()]);
+            ChatPesan::create([
+                'id_pemilik' => $user->id, 'id_penyedia' => $dokter->id,
+                'pengirim' => 'pemilik', 'dibaca' => false,
+                'pesan' => Str::limit($locked->ringkasan(), 1000),
+            ]);
+            return true;
+        });
+        if (! $sent) {
+            return back()->withErrors(['aksi' => 'Skrining ini sudah terkait dokter lain. Buat skrining baru untuk mengganti penerima chat.']);
+        }
+        return redirect()->route('skrining', ['muat' => $s->id])
+            ->with('buka_chat', $dokter->id)->with('status', 'Hasil skrining tersimpan dikirim ke dokter.');
+    }
+
+    private function reviewUntuk(SkriningLuka $skrining, $user)
+    {
+        $q = \Illuminate\Support\Facades\DB::table('skrining_review')->where('id_skrining', $skrining->id);
+        if ((int) $skrining->id_user !== (int) $user->id) {
+            $q->where('id_penyedia', $user->penyediaJasa?->id);
+        }
+        return $q->orderByDesc('reviewed_at')->get();
+    }
+
+    public function detail(Request $request, SkriningLuka $skrining): View
+    {
+        $user = $request->user();
+        $mitraId = $user->isMitra() ? $user->penyediaJasa?->id : null;
+        abort_unless((int) $skrining->id_user === (int) $user->id
+            || ($mitraId && (($skrining->dibagikan_at && (int) $skrining->id_penyedia === (int) $mitraId)
+                || \App\Models\Pemesanan::where('id_skrining', $skrining->id)->where('id_penyedia', $mitraId)->exists())), 404);
+        return view('skrining.detail', ['skrining' => $skrining, 'reviews' => $this->reviewUntuk($skrining, $user)]);
+    }
+
     /** Foto luka (privat): pemiliknya, atau dokter yang terkait dengan skrining tersebut. */
     public function foto(Request $request, SkriningLuka $skrining): Response
     {
@@ -178,12 +270,12 @@ class SkriningController extends Controller
         $mitraId = $user->isMitra() ? $user->penyediaJasa?->id : null;
         $boleh = $skrining->id_user === $user->id
             // Dokter yang dipilih di Cek Luka, atau mitra yang dipesan dengan lampiran skrining ini
-            || ($mitraId && ($skrining->id_penyedia === $mitraId
+            || ($mitraId && (($skrining->dibagikan_at && (int) $skrining->id_penyedia === (int) $mitraId)
                 || \App\Models\Pemesanan::where('id_skrining', $skrining->id)->where('id_penyedia', $mitraId)->exists()));
 
-        abort_unless($boleh && $skrining->foto && Storage::exists($skrining->foto), 404);
+        abort_unless($boleh && $skrining->foto && Storage::disk('local')->exists($skrining->foto), 404);
 
-        return Storage::response($skrining->foto, $skrining->foto_nama);
+        return Storage::disk('local')->response($skrining->foto, $skrining->foto_nama, ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     public function hapus(Request $request, SkriningLuka $skrining): RedirectResponse
@@ -191,8 +283,9 @@ class SkriningController extends Controller
         abort_unless($skrining->id_user === $request->user()->id, 404);
 
         if ($skrining->foto) {
-            Storage::delete($skrining->foto);
+            Storage::disk('local')->delete($skrining->foto);
         }
+        \Illuminate\Support\Facades\DB::table('skrining_review')->where('id_skrining', $skrining->id)->delete();
         $skrining->delete();
 
         return redirect()->route('skrining')->with('status', 'Riwayat Cek Luka dihapus.');

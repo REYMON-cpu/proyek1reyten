@@ -22,3 +22,40 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# AI Service
+/ai-service/.venv/
+/ai-service/**/__pycache__/
+/ai-service/runs/
+/ai-service/datasets/
+/ai-service/**/*.pt
+/ai-service/.env
+
+# AI test images
+/ai-service/tests/sample*.jpg
+
+# Selenium Testing
+/testing/selenium/.venv/
+/testing/selenium/.env
+/testing/selenium/.pytest_cache/
+/testing/selenium/**/__pycache__/
+/testing/selenium/screenshots/
+/testing/selenium/reports/
+/testing/selenium/smoke_test.png
+/testing/jmeter/results/
+/testing/jmeter/reports/
+/testing/jmeter/logs/
+/testing/jmeter/fixtures/*.jpg
+/testing/jmeter/.env
+
+# Final GoPet artifact exclusions
+/ai-service/.coverage
+/ai-service/.coverage.*
+/ai-service/.pytest_cache/
+/ai-service/htmlcov/
+/storage/framework/sessions/*
+!/storage/framework/sessions/.gitignore
+/storage/app/testing/
+/storage/app/private/*
+!/storage/app/private/.gitignore
+/testing/jmeter/**/__pycache__/

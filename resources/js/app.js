@@ -691,6 +691,8 @@ Alpine.data('cekLuka', (cfg) => ({
     fotoNama: '',
     fotoKb: 0,
     fotoGalat: '',
+    sedangSkrining: false,
+    aksiSkrining: 'simpan',
     tampilJejak: false,
     persenTampil: 0,
 
@@ -769,12 +771,25 @@ Alpine.data('cekLuka', (cfg) => ({
         return this.dokterUrut.find((d) => d.id === this.dokterId) ?? null;
     },
 
+    mulaiSkrining(e) {
+        if (this.sedangSkrining || this.fotoGalat) {
+            e.preventDefault();
+            return;
+        }
+        this.aksiSkrining = e.submitter?.value || 'simpan';
+        this.sedangSkrining = true;
+    },
+
     pilihFoto(e) {
         this.fotoGalat = '';
         const file = e.target.files?.[0];
         if (!file) return;
-        if (!file.type.startsWith('image/')) {
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
             this.fotoGalat = 'Format berkas harus berupa gambar (JPG, PNG, atau WEBP).';
+            return this.hapusFoto(false);
+        }
+        if (file.size === 0) {
+            this.fotoGalat = 'Berkas foto kosong. Pilih foto lain.';
             return this.hapusFoto(false);
         }
         if (file.size > 5 * 1024 * 1024) {

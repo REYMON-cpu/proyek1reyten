@@ -96,7 +96,12 @@
                             <template x-for="m in pesan" :key="m.id">
                                 <div :class="m.saya ? 'items-end' : 'items-start'" class="flex flex-col">
                                     <div :class="m.saya ? 'bg-[#14533C] text-white rounded-br-xs' : 'bg-slate-100 text-slate-800 rounded-bl-xs'"
-                                         class="max-w-[82%] px-3.5 py-2.5 rounded-xl text-xs leading-relaxed whitespace-pre-line break-words" x-text="m.pesan"></div>
+                                         class="max-w-[82%] px-3.5 py-2.5 rounded-xl text-xs leading-relaxed whitespace-pre-line break-words">
+                                        <template x-if="/^\[Hasil Cek Luka GoPet #[1-9][0-9]{0,9}\] Detail:/.test(m.pesan)">
+                                            <div class="space-y-2"><strong class="block" x-text="m.pesan.split(']')[0].slice(1)"></strong><p x-text="m.pesan.split(' | ').filter(v => /^(Anabul|Prediksi|Urgensi):/.test(v)).join('\n')"></p><a class="block rounded-lg bg-white text-[#14533C] border border-emerald-200 px-3 py-2 font-semibold" :href="'/cek-luka/' + m.pesan.match(/^\[Hasil Cek Luka GoPet #([1-9][0-9]{0,9})\]/)[1] + '/detail'">Lihat detail skrining</a><p class="opacity-80">Ringkasan pesan; periksa data asli melalui detail.</p></div>
+                                        </template>
+                                        <template x-if="!/^\[Hasil Cek Luka GoPet #[1-9][0-9]{0,9}\] Detail:/.test(m.pesan)"><span x-text="m.pesan"></span></template>
+                                    </div>
                                     <span class="text-[10px] text-slate-400 mt-1 tabular-nums" x-text="m.saya ? `${m.waktu} · ${m.dibaca ? 'Dibaca' : 'Terkirim'}` : m.waktu"></span>
                                 </div>
                             </template>

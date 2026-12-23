@@ -111,6 +111,16 @@ class PemesananController extends Controller
             // Kunci baris mitra supaya 2 pesanan bersamaan tidak bisa mengambil jadwal yang sama
             $mitra = PenyediaJasa::with('user')->lockForUpdate()->findOrFail($data['penyedia_jasa_id']);
             $layanan = Layanan::findOrFail($data['layanan_id']);
+            if (! empty($data['skrining_luka_id'])) {
+                $skrining = $user->skriningLuka()->findOrFail($data['skrining_luka_id']);
+                if ($skrining->urgensi === 'Darurat Klinik' || $mitra->jenis_label !== 'Dokter Hewan') {
+                    throw ValidationException::withMessages(['skrining_luka_id' => 'Skrining ini tidak sesuai untuk layanan kunjungan yang dipilih.']);
+                }
+                if ($skrining->id_hewan && ($data['hewan_mode'] !== 'pilih' || (int) ($data['hewan_id'] ?? 0) !== (int) $skrining->id_hewan)) {
+                    throw ValidationException::withMessages(['hewan_id' => 'Pilih anabul yang sesuai dengan hasil skrining.']);
+                }
+            }
+
 
             if (! $mitra->bisaDipesan()) {
                 throw ValidationException::withMessages(['penyedia_jasa_id' => "{$mitra->nama} sedang tidak menerima pesanan. Silakan pilih mitra lain."]);

@@ -11,21 +11,55 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('rekam_medis', function (Blueprint $table) {
-            $table->id();
-            $table->integer('id_penyedia')->index('id_penyedia');
-            $table->string('tipe', 20); // 'dokter' or 'sitter'
-            $table->string('nama_hewan', 100);
-            $table->string('jenis_hewan', 50);
-            $table->string('nama_pemilik', 100);
-            $table->integer('id_user')->default(0)->index('id_user');
-            $table->string('tanggal', 50);
-            $table->string('diagnosis', 255)->nullable();
-            $table->string('tindakan', 255)->nullable();
-            $table->string('jenis_layanan', 100)->nullable();
-            $table->text('catatan')->nullable();
-            $table->timestamps();
-        });
+        $isSqlite = Schema::getConnection()
+            ->getDriverName() === 'sqlite';
+
+        Schema::create(
+            'rekam_medis',
+            function (Blueprint $table) use ($isSqlite) {
+
+                $table->id();
+
+                $table->integer('id_penyedia')
+                    ->index(
+                        $isSqlite
+                            ? 'rekam_medis_id_penyedia_index'
+                            : 'id_penyedia'
+                    );
+
+                $table->string('tipe', 20);
+
+                $table->string('nama_hewan', 100);
+
+                $table->string('jenis_hewan', 50);
+
+                $table->string('nama_pemilik', 100);
+
+                $table->integer('id_user')
+                    ->default(0)
+                    ->index(
+                        $isSqlite
+                            ? 'rekam_medis_id_user_index'
+                            : 'id_user'
+                    );
+
+                $table->string('tanggal', 50);
+
+                $table->string('diagnosis', 255)
+                    ->nullable();
+
+                $table->string('tindakan', 255)
+                    ->nullable();
+
+                $table->string('jenis_layanan', 100)
+                    ->nullable();
+
+                $table->text('catatan')
+                    ->nullable();
+
+                $table->timestamps();
+            }
+        );
     }
 
     /**

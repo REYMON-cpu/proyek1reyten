@@ -38,13 +38,14 @@
 
         @case('Dalam Perjalanan')
             {{-- Bagikan lokasi asli dari HP (opsional). Tanpa ini, peta pemilik memakai simulasi rute. --}}
-            <div x-data="bagiGps(@js(route('mitra.pesanan.gps', $p)))" class="flex items-center gap-1.5">
+            <div x-data="bagiGps(@js(route('mitra.pesanan.gps', $p, false)))" class="flex flex-col items-end gap-1.5">
                 <button type="button" @click="aktif ? berhenti() : mulai()" :title="status"
                         :class="aktif ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : 'border-slate-200 text-slate-700 hover:bg-slate-50'"
                         class="inline-flex items-center gap-1.5 {{ $ukuran }} border text-xs font-semibold cursor-pointer">
                     <span class="w-2 h-2 rounded-full" :class="aktif ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300'"></span>
                     <span x-text="aktif ? 'GPS HP Aktif' : 'Bagikan GPS HP'"></span>
                 </button>
+                <p x-show="status" x-text="status" class="text-xs text-slate-600 max-w-xs break-words" role="status"></p>
             </div>
             <form method="POST" action="{{ route('mitra.pesanan.status', $p) }}">
                 @csrf

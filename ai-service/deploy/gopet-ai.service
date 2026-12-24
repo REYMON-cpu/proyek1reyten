@@ -1,0 +1,12 @@
+[Unit]
+Description=GoPet AI ONNX Service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.gopet-ai
+ExecStart=%h/.gopet-ai/.venv/bin/python -m uvicorn main_onnx:app --uds %h/.gopet-ai/ai.sock --workers 1
+Restart=no
+UMask=0077
+
+[Install]
+WantedBy=default.target

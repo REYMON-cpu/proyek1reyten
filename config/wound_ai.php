@@ -10,6 +10,8 @@ return [
 
     'enabled' => env('WOUND_AI_ENABLED', true),
 
+    'socket' => env('WOUND_AI_SOCKET'),
+
     'url' => env(
         'WOUND_AI_URL',
         'http://127.0.0.1:8001'

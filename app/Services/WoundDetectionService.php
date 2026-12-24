@@ -15,7 +15,7 @@ class WoundDetectionService
      */
     private function client()
     {
-        return Http::baseUrl(
+        $client = Http::baseUrl(
             rtrim(config('wound_ai.url'), '/')
         )
             ->acceptJson()
@@ -25,6 +25,18 @@ class WoundDetectionService
             ->timeout(
                 config('wound_ai.timeout', 30)
             );
+
+        $socket = config('wound_ai.socket');
+
+        if (is_string($socket) && $socket !== '') {
+            $client->withOptions([
+                'curl' => [
+                    CURLOPT_UNIX_SOCKET_PATH => $socket,
+                ],
+            ]);
+        }
+
+        return $client;
     }
 
     /**

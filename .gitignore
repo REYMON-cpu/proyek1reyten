@@ -59,3 +59,6 @@ Thumbs.db
 /storage/app/private/*
 !/storage/app/private/.gitignore
 /testing/jmeter/**/__pycache__/
+/ai-service/**/*.onnx
+/ai-service/**/*.onnx.sha256
+/ai-service/deploy/*.zip
